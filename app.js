@@ -9,6 +9,7 @@ import { rateLimit } from './lib/rate-limit.js';
 import { logRequest } from './lib/log.js';
 import { extractTarget } from './lib/extract-target.js';
 import { getMaxResponseBytes, exceedsDeclaredLength, limitBytes, responseTooLargeError } from './lib/response-limit.js';
+import { getAllowedHosts, isFullAccessHost, isMediaResponse } from './lib/allowed-hosts.js';
 import { isRequestCacheable, cacheTtlFor, getCacheTtlSeconds, CACHE_VARY } from './lib/cache-policy.js';
 
 const app = express();
@@ -48,6 +49,10 @@ function sendUsage(req, res) {
     message: `CorsNova CORS proxy. Use: ${example}`,
     status: 'ok',
   });
+}
+
+function sendHostNotAllowed(res) {
+  return res.status(403).json({ status: 'error', message: 'This proxy only serves images and videos from that host' });
 }
 
 function sendBodyTooLarge(req, res, err) {
@@ -91,6 +96,12 @@ app.use(async (req, res) => {
     return res.status(400).json({ status: 'error', message: err.message });
   }
 
+  const allowedHosts = getAllowedHosts();
+  const isRead = req.method === 'GET' || req.method === 'HEAD';
+  if (!isRead && !isFullAccessHost(targetUrl.hostname, allowedHosts)) {
+    return sendHostNotAllowed(res);
+  }
+
   const upstreamHeaders = buildUpstreamHeaders(req.headers, { defaultUserAgent: DEFAULT_UA });
   if (requestBody.contentType) {
     upstreamHeaders['Content-Type'] = requestBody.contentType;
@@ -116,6 +127,14 @@ app.use(async (req, res) => {
       signal: AbortSignal.any([AbortSignal.timeout(REQUEST_TIMEOUT_MS), clientAbort.signal]),
       redirect: 'follow',
     });
+
+    // Judge the host that answered, because fetch may have followed a redirect.
+    // The reply is the same for every upstream status, so it reveals nothing.
+    const finalHost = new URL(response.url || targetUrl.href).hostname;
+    if (!isFullAccessHost(finalHost, allowedHosts) && !isMediaResponse(response.headers)) {
+      await response.body?.cancel().catch(() => {});
+      return sendHostNotAllowed(res);
+    }
 
     // Refuse responses that declare a size over the cap before sending any
     // headers, so the client gets a clean 502 instead of a cut stream.

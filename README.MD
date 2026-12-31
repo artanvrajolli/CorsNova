@@ -222,6 +222,7 @@ Optional function secrets (`0` means off):
 | `REQUEST_TIMEOUT_MS` | `25000` | Upstream request timeout in milliseconds. |
 | `DEFAULT_USER_AGENT` | `CorsNova/1.0 (...)` | Default `User-Agent` sent to upstream targets. |
 | `RATE_LIMIT_PER_MINUTE` | `100` | Maximum requests per IP per minute. |
+| `ALLOWED_HOSTS` | — | Comma-separated hosts (subdomains included) with full access. When set, other hosts only serve images and videos over `GET` and `HEAD`. The deploy workflow reads it from the `ALLOWED_HOSTS` repository secret. |
 | `MAX_RESPONSE_BYTES` | `4194304` (4 MB) | Largest upstream response the proxy returns. `0`, negative or invalid turns the cap off. |
 | `CACHE_TTL_SECONDS` | `600` | Longest time Vercel's CDN may cache a response. `0` or invalid turns caching off. |
 | `VERCEL` | — | Set automatically by Vercel. Prevents `app.listen()` when present. |
