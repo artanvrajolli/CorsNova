@@ -211,6 +211,7 @@ Optional function secrets (`0` means off):
 |---|---|
 | `CORSNOVA_TIMEOUT_MS` | `145000` |
 | `CORSNOVA_RATE_LIMIT_PER_MINUTE` | `0` |
+| `CORSNOVA_ALLOWED_HOSTS` | empty (any public host). Comma-separated hosts; subdomains are included |
 | `CORSNOVA_MAX_BODY_BYTES` | `0` |
 
 ## Environment variables

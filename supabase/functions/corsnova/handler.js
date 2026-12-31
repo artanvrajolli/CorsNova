@@ -192,7 +192,17 @@ export function parseTarget(raw) {
   return url;
 }
 
-export function createTargetValidator(resolve, { now = Date.now } = {}) {
+// Comma-separated hostnames. Each entry also covers its subdomains. Returns
+// null (allow every public host) when the setting is missing or blank.
+export function parseAllowedHosts(value) {
+  const hosts = (value ?? '')
+    .split(',')
+    .map((host) => host.trim().toLowerCase().replace(/\.$/, ''))
+    .filter(Boolean);
+  return hosts.length > 0 ? hosts : null;
+}
+
+export function createTargetValidator(resolve, { now = Date.now, allowedHosts = null } = {}) {
   const cache = new Map();
 
   async function lookupVerdict(hostname) {
@@ -234,6 +244,9 @@ export function createTargetValidator(resolve, { now = Date.now } = {}) {
     const hostname = url.hostname.replace(/^\[|\]$/g, '').replace(/\.$/, '').toLowerCase();
     if (!hostname) {
       throw new ProxyError(400, 'INVALID_URL', 'Invalid target URL');
+    }
+    if (allowedHosts && !allowedHosts.some((host) => hostname === host || hostname.endsWith(`.${host}`))) {
+      throw new ProxyError(403, 'HOST_NOT_ALLOWED', 'This proxy does not serve that host');
     }
     if (hostname === 'localhost' || hostname.endsWith('.localhost')) {
       throw privateTarget();
@@ -430,6 +443,7 @@ export function createHandler({
   rateLimitPerMinute = 0,
   // Optional platform limiter: async (ip) => ({ ok, retryAfter }).
   platformRateLimit,
+  allowedHosts = null,
   maxBodyBytes = 0,
   replayBufferBytes = REPLAY_BUFFER_BYTES,
   publicUrl = '',
@@ -437,7 +451,7 @@ export function createHandler({
   now = Date.now,
   log = (entry) => console.log(JSON.stringify(entry)),
 }) {
-  const validate = createTargetValidator(resolve, { now });
+  const validate = createTargetValidator(resolve, { now, allowedHosts });
   const rateLimit = createRateLimiter(rateLimitPerMinute, { now });
 
   // Follows redirects by hand so every hop goes through the SSRF check.

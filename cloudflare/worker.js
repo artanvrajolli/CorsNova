@@ -7,7 +7,7 @@
 // Supabase Edge Function. Workers have no DNS API, so the SSRF check resolves
 // hostnames over DNS-over-HTTPS.
 
-import { createHandler, DEFAULT_TIMEOUT_MS } from '../supabase/functions/corsnova/handler.js';
+import { createHandler, DEFAULT_TIMEOUT_MS, parseAllowedHosts } from '../supabase/functions/corsnova/handler.js';
 
 const DOH_URL = 'https://cloudflare-dns.com/dns-query';
 const RECORD_A = 1;
@@ -63,6 +63,7 @@ export function createWorker({ resolve = createDohResolver(), fetchImpl } = {}) 
           timeoutMs: numberSetting(env, 'CORSNOVA_TIMEOUT_MS', DEFAULT_TIMEOUT_MS),
           rateLimitPerMinute: numberSetting(env, 'CORSNOVA_RATE_LIMIT_PER_MINUTE', 0),
           ...(env.RATE_LIMITER ? { platformRateLimit: bindingRateLimit(env.RATE_LIMITER) } : {}),
+          allowedHosts: parseAllowedHosts(env.CORSNOVA_ALLOWED_HOSTS),
           maxBodyBytes: numberSetting(env, 'CORSNOVA_MAX_BODY_BYTES', 0),
           // The worker serves from the root, not from /corsnova.
           functionName: '',

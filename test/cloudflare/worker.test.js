@@ -127,4 +127,34 @@ describe('createWorker', () => {
     assert.deepEqual(keys, ['203.0.113.7', '203.0.113.7']);
     assert.equal(calls.length, 1);
   });
+
+  it('only proxies allowed hosts and their subdomains', async () => {
+    const { worker, calls } = makeWorker();
+    const env = { CORSNOVA_ALLOWED_HOSTS: ' Example.com, api.test.dev ' };
+    const status = async (target) => (await worker.fetch(new Request(`${ORIGIN}/?url=${target}`), env)).status;
+
+    assert.equal(await status('https://example.com/'), 200);
+    assert.equal(await status('https://a.b.example.com:7777/x'), 200);
+    assert.equal(await status('https://api.test.dev./'), 200);
+    assert.equal(calls.length, 3);
+    for (const target of ['https://notexample.com/', 'https://example.com.evil.dev/', 'https://test.dev/', 'https://evil.dev/?x=example.com']) {
+      assert.equal(await status(target), 403, target);
+    }
+    assert.equal(calls.length, 3);
+  });
+
+  it('does not follow a redirect to a host that is not allowed', async () => {
+    const calls = [];
+    const worker = createWorker({
+      resolve: async () => ['93.184.215.14'],
+      fetchImpl: async (url) => {
+        calls.push(url);
+        return new Response(null, { status: 302, headers: { location: 'https://evil.dev/' } });
+      },
+    });
+    const res = await worker.fetch(new Request(`${ORIGIN}/?url=https://example.com/`), { CORSNOVA_ALLOWED_HOSTS: 'example.com' });
+
+    assert.equal(res.status, 502);
+    assert.deepEqual(calls, ['https://example.com/']);
+  });
 });

@@ -5,7 +5,7 @@
 //
 // All proxy logic lives in handler.js (web-standard APIs, tested under Node).
 
-import { createHandler, DEFAULT_TIMEOUT_MS, FUNCTION_NAME } from './handler.js';
+import { createHandler, DEFAULT_TIMEOUT_MS, FUNCTION_NAME, parseAllowedHosts } from './handler.js';
 
 async function resolve(hostname: string): Promise<string[]> {
   const results = await Promise.allSettled([
@@ -28,6 +28,7 @@ Deno.serve(
     // Defaults: 145 s timeout, no rate limit, no body size cap (0 = off).
     timeoutMs: Number(Deno.env.get('CORSNOVA_TIMEOUT_MS') ?? DEFAULT_TIMEOUT_MS),
     rateLimitPerMinute: Number(Deno.env.get('CORSNOVA_RATE_LIMIT_PER_MINUTE') ?? 0),
+    allowedHosts: parseAllowedHosts(Deno.env.get('CORSNOVA_ALLOWED_HOSTS')),
     maxBodyBytes: Number(Deno.env.get('CORSNOVA_MAX_BODY_BYTES') ?? 0),
     publicUrl: supabaseUrl ? `${supabaseUrl}/functions/v1/${FUNCTION_NAME}` : '',
   }),

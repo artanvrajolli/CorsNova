@@ -8,6 +8,9 @@ compatibility_date = "2026-10-01"
 # CORSNOVA_RATE_LIMIT_PER_MINUTE = "0"    # per client IP, per isolate; 0 = off
 # CORSNOVA_MAX_BODY_BYTES = "0"           # request body cap; 0 = off
 
+# To proxy only certain hosts (and their subdomains), set a comma-separated list
+# as a secret. It survives deploys: npx wrangler secret put CORSNOVA_ALLOWED_HOSTS
+
 # Per client IP, counted per Cloudflare location. period must be 10 or 60.
 [[ratelimits]]
 name = "RATE_LIMITER"
