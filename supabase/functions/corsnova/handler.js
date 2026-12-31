@@ -428,6 +428,8 @@ export function createHandler({
   timeoutMs = DEFAULT_TIMEOUT_MS,
   userAgent = DEFAULT_USER_AGENT,
   rateLimitPerMinute = 0,
+  // Optional platform limiter: async (ip) => ({ ok, retryAfter }).
+  platformRateLimit,
   maxBodyBytes = 0,
   replayBufferBytes = REPLAY_BUFFER_BYTES,
   publicUrl = '',
@@ -509,7 +511,9 @@ export function createHandler({
         }, cors);
       }
 
-      const limited = rateLimit(clientIp(req.headers));
+      const ip = clientIp(req.headers);
+      let limited = rateLimit(ip);
+      if (limited.ok && platformRateLimit) limited = await platformRateLimit(ip);
       if (!limited.ok) {
         status = 429;
         cors.set('Retry-After', String(limited.retryAfter));

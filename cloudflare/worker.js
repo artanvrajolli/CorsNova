@@ -12,6 +12,8 @@ import { createHandler, DEFAULT_TIMEOUT_MS } from '../supabase/functions/corsnov
 const DOH_URL = 'https://cloudflare-dns.com/dns-query';
 const RECORD_A = 1;
 const RECORD_AAAA = 28;
+// Keep in sync with the ratelimits period in wrangler.toml.
+const RATE_LIMIT_PERIOD_SECONDS = 60;
 
 export function createDohResolver(fetchImpl = fetch) {
   async function query(hostname, type) {
@@ -40,6 +42,15 @@ function numberSetting(env, name, fallback) {
   return Number(env[name] ?? fallback);
 }
 
+// Counts per Cloudflare location, so it holds across isolates. The binding is
+// optional: deployments without it only use CORSNOVA_RATE_LIMIT_PER_MINUTE.
+function bindingRateLimit(binding) {
+  return async (ip) => {
+    const { success } = await binding.limit({ key: ip });
+    return success ? { ok: true } : { ok: false, retryAfter: RATE_LIMIT_PERIOD_SECONDS };
+  };
+}
+
 export function createWorker({ resolve = createDohResolver(), fetchImpl } = {}) {
   let handler;
   return {
@@ -51,6 +62,7 @@ export function createWorker({ resolve = createDohResolver(), fetchImpl } = {}) 
           ...(fetchImpl ? { fetchImpl } : {}),
           timeoutMs: numberSetting(env, 'CORSNOVA_TIMEOUT_MS', DEFAULT_TIMEOUT_MS),
           rateLimitPerMinute: numberSetting(env, 'CORSNOVA_RATE_LIMIT_PER_MINUTE', 0),
+          ...(env.RATE_LIMITER ? { platformRateLimit: bindingRateLimit(env.RATE_LIMITER) } : {}),
           maxBodyBytes: numberSetting(env, 'CORSNOVA_MAX_BODY_BYTES', 0),
           // The worker serves from the root, not from /corsnova.
           functionName: '',

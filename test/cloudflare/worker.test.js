@@ -103,4 +103,28 @@ describe('createWorker', () => {
     assert.equal(res.status, 400);
     assert.equal(calls.length, 0);
   });
+
+  it('returns a readable 429 without calling upstream when the rate limit binding refuses', async () => {
+    const { worker, calls } = makeWorker();
+    const keys = [];
+    const env = {
+      RATE_LIMITER: {
+        limit: async ({ key }) => {
+          keys.push(key);
+          return { success: keys.length <= 1 };
+        },
+      },
+    };
+    const send = () => worker.fetch(new Request(`${ORIGIN}/?url=https://api.example.com/`, {
+      headers: { 'cf-connecting-ip': '203.0.113.7', origin: 'https://app.example.com' },
+    }), env);
+
+    assert.equal((await send()).status, 200);
+    const res = await send();
+    assert.equal(res.status, 429);
+    assert.equal(res.headers.get('retry-after'), '60');
+    assert.equal(res.headers.get('access-control-allow-origin'), 'https://app.example.com');
+    assert.deepEqual(keys, ['203.0.113.7', '203.0.113.7']);
+    assert.equal(calls.length, 1);
+  });
 });
